@@ -17,22 +17,47 @@ function App() {
       setWaiting(true);
       setHaveResponse(false);
       const reciepePrompt = buildReciepeReqWithIngrad(ingredients);
-      fetch('http://localhost:8080/api/chat-completion', {
-          method: form.method, 
+
+      // Call local Ollama instance (adjust MODEL if needed)
+      const OLLAMA_URL = 'http://localhost:11434/api/generate';
+      const MODEL = 'llama2'; // change to your Ollama model name
+
+      try {
+        const res = await fetch(OLLAMA_URL, {
+          method: 'POST',
           headers: {
-            'Content-type': 'application/json',
+            'Content-Type': 'application/json',
           },
-          body: JSON.stringify({prompt: reciepePrompt})
-        })
-        .then(res => res.json())
-        .then(data => {
-          setHaveResponse(true);
-          setWaiting(false);
-          setChatResult(data.content);
-        })
-        .catch(err => {
-          console.log(err);
+          body: JSON.stringify({
+            model: MODEL,
+            prompt: reciepePrompt,
+            max_tokens: 512
+          }),
         });
+
+        const text = await res.text();
+        let content = text;
+
+        try {
+          const json = JSON.parse(text);
+          if (json?.choices && json.choices[0]?.content) {
+            content = json.choices[0].content;
+          } else if (typeof json?.text === 'string') {
+            content = json.text;
+          } else if (typeof json?.output === 'string') {
+            content = json.output;
+          }
+        } catch {
+          // response was plain text; keep as-is
+        }
+
+        setHaveResponse(true);
+        setWaiting(false);
+        setChatResult(content);
+      } catch (err) {
+        console.log(err);
+        setWaiting(false);
+      }
     }
     
   }
